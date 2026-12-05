@@ -225,6 +225,7 @@ partial def monoTransformStep (e : Expr) : MonoM TransformStep := do
     return .continue
 
 def preprocessMono (e : Expr) : MonoM Expr := do
+  if e.isAppOf ``dite then return e
   match ← monoTransformStep e with
   | .done e | .visit e | .continue (some e) | _ => return e
 

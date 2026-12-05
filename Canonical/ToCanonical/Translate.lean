@@ -36,7 +36,7 @@ mutual
       | .premise =>
         let _ ← addFVarAsCandidate id
         return { name }
-      | .goal => return { name, type := ← defineInstance inhabited }
+      | .goal => return { name, type := ← defineInstance (inhabited || type.isAppOf ``Decidable) }
     return { name, type := ← toType type }
 
   /-- Translate a term `e` of type `type` to a λ-`Expr`
@@ -137,6 +137,10 @@ mutual
     let decl ← getConstInfo name
     if ← Lean.isIrreducible name then
       return #[]
+    if let some thms := RULE_HARD_CODE[name]? then
+      return ← thms.mapM fun thm => do
+        let attribution := (ATTRIBUTION_HARD_CODE.getD thm #[thm]).map Name.toString
+        pure (← toRule attribution (← getConstInfo thm).type).get!
     if let some info := (← getEnv).getProjectionFnInfo? name then
       let ctorInfo ← getConstInfoCtor info.ctorName
       let _ ← withReader ({ · with noTypes := true }) do defineConst info.ctorName
@@ -156,8 +160,7 @@ mutual
         let term ← toTerm r.rhs type (← typeArity type).params.toList
         pure (recRule name info r.ctor (← getConstInfoCtor r.ctor) term)
     | .quotInfo info =>
-      if info.kind matches .type | .ctor then
-        return #[]
+      if info.kind matches .type | .ctor then return #[]
       let _ ← withReader ({ · with noTypes := true }) do defineConst ``Quot.mk
       return #[quotRule name (info.kind matches .lift)]
     | .defnInfo info =>
@@ -172,7 +175,10 @@ mutual
   /-- Auxiliary definitions, like constructors, recursors, and projections
       are defined with the type of a constant `name`. -/
   partial def onTypeConst (name : Name) : ToCanonicalM Unit := withIncRecDepth do
-    if let .inductInfo info ← getConstInfo name then
+    if let some consts := PREMISE_HARD_CODE[name]? then
+      for c in consts do
+        let _ ← defineConst c
+    else if let .inductInfo info ← getConstInfo name then
       let env ← getEnv
       if !(← read).config.destruct || !isStructure env name || (← read).destruct.structures.contains name then
         for ctor in info.ctors do

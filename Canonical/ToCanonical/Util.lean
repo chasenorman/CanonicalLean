@@ -113,12 +113,17 @@ def elimSpecial (e : Lean.Expr) : MetaM Lean.Expr := do
       assert! args.isEmpty
       if let .natVal n := l then
         if n <= 5 then
-          return rawRawNatLit n
+          return rawLit ``Nat.zero ``Nat.succ n
       return e
     | proj type idx struct => do
       let .some info := getStructureInfo? (← getEnv) type
         | throwError ".proj of non-structure {type} currently not supported."
       return mkAppN (← withTransparency .all do (mkProjection struct info.fieldNames[idx]!)) args
+    | const ``Int.ofNat _ => do
+      if let #[lit (.natVal n)] := args then
+        if n <= 5 then
+          return rawLit ``Int.zero ``Int.succ n
+      return e
     | _ => return e
 
 /-- Defines the `<synthInstance>` symbol with type `<instImplicit>`. -/

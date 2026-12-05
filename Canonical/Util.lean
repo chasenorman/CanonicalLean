@@ -3,6 +3,8 @@ module
 import Lean
 public import Lean.Elab.Term.TermElabM
 public import Lean.Meta.Tactic.Simp.SimpTheorems
+public import Canonical.Symbols
+public import Canonical.Int
 
 open Lean Meta Expr Name Elab Tactic Std DiscrTree Trie Key
 
@@ -10,10 +12,41 @@ namespace Canonical
 
 public section
 
+theorem irrelevant : STAR (∀ {c : Prop}, c → c) := id
+
+abbrev dite_eq_left {α : Sort u} {c : Prop} [Decidable c] (hc : c) {t : c → α} {e : ¬c → α} :
+    dite c t e = t (irrelevant hc) := _root_.dite_eq_left hc
+abbrev dite_eq_right {α : Sort u} {c : Prop} [Decidable c] (hnc : ¬c) {t : c → α} {e : ¬c → α} :
+    dite c t e = e (fun x => irrelevant (hnc x)) := _root_.dite_eq_right hnc
+
+theorem Nat.lt_def (n m : Nat) : (n < m) = (n.succ ≤ m) := rfl
+
+def RULE_HARD_CODE : HashMap Name (Array Name) := .ofList [
+  (``Int.zero, #[]), (``Int.succ, #[``Int.succ_pred]), (``Int.pred, #[``Int.pred_succ]),
+  (``Int.ind, #[``Int.ind_zero, ``Int.ind_succ, ``Int.ind_pred]),
+  (``Int.ofNat, #[``Int.ofNat_zero, ``Int.ofNat_succ]),
+  (``Int.negSucc, #[``Int.negSucc_zero, ``Int.negSucc_succ]),
+  (``Int.le, #[]), (``Int.le.step, #[]), (``Int.le.rec, #[``Int.le.rec_refl, ``Int.le.rec_step]),
+  (``Int.lt, #[``Int.lt_def]), (``Nat.lt, #[``Nat.lt_def]),
+  (``dite, #[]), (``dite_eq_left, #[]), (``dite_eq_right, #[])
+]
+
+def ATTRIBUTION_HARD_CODE : HashMap Name (Array Name) := .ofList [
+  (``Int.succ_pred, #[``Int.sub_add_cancel]), (``Int.pred_succ, #[``Int.add_sub_cancel]),
+  (``Int.lt_def, #[``Int.lt_iff_add_one_le]), (``Nat.lt_def, #[``Nat.lt_iff_add_one_le])
+]
+
+def PREMISE_HARD_CODE : HashMap Name (List Name) := .ofList [
+  (``Int, [``Int.zero, ``Int.succ, ``Int.pred, ``Int.ind]),
+  (``Int.le, [``Int.le_refl, ``Int.le.step, ``Int.le.rec]),
+  (``dite, [``dite_eq_left, ``dite_eq_right])
+]
+
 def UNFOLD_HARD_CODE : NameSet := .ofList [
-  ``instLENat, `Set.instMembership, `Set.Mem, `setOf, `Set.ofPred,
+  ``instLENat, ``instLTNat, ``Int.instLEInt, ``Int.instLTInt,
+  `Set.instMembership, `Set.Mem, `setOf, `Set.ofPred,
   `Set.instUnion, `Set.union, `Set.instInter, `Set.inter, `Set.diff,
-  `Set.singleton, `Set.powerset, `Set.Subset, `Set.instLE
+  `Set.singleton, `Set.powerset, `Set.Subset, `Set.instLE, ``ite
 ]
 
 /-- The arity of a function symbol and the arity of its parameters, recursively. -/
@@ -63,6 +96,7 @@ partial def hidesForall (e : Expr) : MetaM Bool := do
 
 /-- `canUnfold` predicate for `withArityUnfold`, unfolding constants that hide a `forallE`. -/
 def canUnfold (monomorphize : Bool) (cfg : Config) (info : ConstantInfo) : CoreM Bool := do
+  if RULE_HARD_CODE.contains info.name then return false
   match cfg.transparency with
   | .all => return true
   | .default => return !(← isIrreducible info.name)
@@ -86,10 +120,10 @@ def isRecursive (e : Expr) : MetaM Bool := do
   return e.getUsedConstants.any fun c =>
     (env.find? c).get! matches .recInfo _ || isAuxRecursor env c
 
-/-- A natural number as expressed as an application of constructors. -/
-def rawRawNatLit : Nat → Expr
-| 0 => .const ``Nat.zero []
-| n + 1 => .app (.const ``Nat.succ []) (rawRawNatLit n)
+/-- A natural number as expressed as an application of `zero` and `succ`. -/
+def rawLit (zero succ : Name) : Nat → Expr
+| 0 => .const zero []
+| n + 1 => .app (.const succ []) (rawLit zero succ n)
 
 variable [MonadControlT MetaM n] [Monad n]
 
@@ -161,13 +195,21 @@ def widthIndentColumnRange : TermElabM (Nat × Nat × Nat × Lsp.Range) := do
 
 /-- Replacements for certain `@[simp]` theorems with alternative encodings. -/
 def SIMP_HARD_CODE : HashMap Name (Array Name) := .ofList [
-  (`Nat.succ_eq_add_one, #[]),
-  (`Nat.add_zero, #[``Nat.add_zero, ``Nat.add_succ, ``Nat.succ_add, ``Nat.add_assoc]),
-  (`Nat.mul_one, #[``Nat.mul_succ]),
-  (`Nat.one_mul, #[``Nat.succ_mul, ``Nat.mul_assoc, ``Nat.mul_add, ``Nat.add_mul]),
-  (`Nat.one_pow, #[``Nat.pow_succ, ``Nat.pow_add, ``Nat.mul_pow]),
-  (`Nat.pow_one, #[]),
-  (`Int.ofNat_eq_natCast, #[])
+  (``Nat.succ_eq_add_one, #[]),
+  (``Nat.add_zero, #[``Nat.add_zero, ``Nat.add_succ, ``Nat.succ_add, ``Nat.add_assoc]),
+  (``Nat.mul_one, #[``Nat.mul_succ]),
+  (``Nat.one_mul, #[``Nat.succ_mul, ``Nat.mul_assoc, ``Nat.mul_add, ``Nat.add_mul]),
+  (``Nat.one_pow, #[``Nat.pow_succ, ``Nat.pow_add, ``Nat.mul_pow]),
+  (``Nat.pow_one, #[]),
+  (``Int.ofNat_eq_natCast, #[]),
+  (``Int.add_zero, #[``Int.add_zero, ``Int.add_succ, ``Int.add_pred, ``Int.succ_add, ``Int.pred_add]),
+  (``Int.neg_zero, #[``Int.neg_zero, ``Int.neg_succ, ``Int.neg_pred]),
+  (``Int.sub_zero, #[``Int.sub_eq_add_neg]),
+  (``Int.mul_one, #[``Int.mul_succ, ``Int.mul_pred]),
+  (``Int.one_mul, #[``Int.succ_mul, ``Int.pred_mul]),
+  (``Int.pow_zero, #[``Int.pow_zero, ``Int.pow_succ]),
+  (``dite_true, #[]),
+  (``dite_false, #[])
 ]
 
 /-- Retrieve the `Origin`s in `trie` consisting only of constants in `constSet`.  -/
