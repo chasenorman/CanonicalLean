@@ -5,7 +5,7 @@
    "type": "git",
    "subDir": null,
    "scope": "chasenorman",
-   "rev": "3dc6a0f8634259b4e3da3a7dd1549b4e222b7a36",
+   "rev": "c5c5219ae1da813b1070d7a59dd8e40d5d3ad701",
    "name": "PremiseSelection",
    "manifestFile": "lake-manifest.json",
    "inputRev": "master",
