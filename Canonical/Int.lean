@@ -15,10 +15,10 @@ abbrev pred (z : Int) : Int := z - 1
 theorem succ_pred (z : Int) : succ (pred z) = z := Int.sub_add_cancel z 1
 theorem pred_succ (z : Int) : pred (succ z) = z := Int.add_sub_cancel z 1
 
-theorem ind {motive : Int → Prop} (h0 : motive zero) (hs : ∀ z, motive z → motive (succ z))
-    (hp : ∀ z, motive z → motive (pred z)) : ∀ z, motive z :=
-  Int.rec (Nat.rec h0 (fun x => hs (Int.ofNat x)))
-    (Nat.rec (hp 0 h0) (fun x => hp (Int.negSucc x)))
+@[expose] def ind {motive : Int → Sort _} (h0 : motive zero) (hs : ∀ z, motive z → motive (succ z))
+  (hp : ∀ z, motive z → motive (pred z)) : ∀ z, motive z
+| Int.ofNat n => n.rec h0 fun x => hs (Int.ofNat x)
+| Int.negSucc n => n.rec (hp 0 h0) fun x => hp (Int.negSucc x)
 
 variable {motive : Int → Prop} (h0 : motive zero) (hs : ∀ z, motive z → motive (succ z))
   (hp : ∀ z, motive z → motive (pred z))

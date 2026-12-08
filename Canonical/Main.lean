@@ -16,11 +16,8 @@ open Lean Parser Tactic Meta Elab Tactic Core LibrarySuggestions
 /-- The return type of Canonical, with the generated `terms`. -/
 structure CanonicalResult where
   terms: Array Canonical.Expr
-  attempted_resolutions: UInt32
-  successful_resolutions: UInt32
   steps: UInt32
-  last_level_steps: UInt32
-  branching: Float32
+  time: Float32
 deriving Inhabited
 
 /-- Generate terms of a given type, with given timeout, desired count, and learned heuristics setting. -/

@@ -93,7 +93,9 @@ mutual
       else throwError "Failure to convert Pi to forallE."
     let (fn, fnType) ← fromHead s.head
     let e ← whnf (mkAppN fn (← fromApp s.args.toList fnType).toArray)
-    deltaExpand e RULE_HARD_CODE.contains
+    let env ← getEnv
+    deltaExpand e fun n => RULE_HARD_CODE.contains n &&
+      getReducibilityStatusCore env n matches .reducible
 
   /-- Recursively translates the arguments of a head symbol with type `type`.  -/
   partial def fromApp (args : List Canonical.Expr) (type : Lean.Expr) : FromCanonicalM (List Lean.Expr) := do

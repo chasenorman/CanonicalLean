@@ -135,12 +135,12 @@ mutual
   /-- Determine the rules for constant `name` -/
   partial def constRules (name : Name) : ToCanonicalM (Array Rule) := withIncRecDepth do
     let decl ← getConstInfo name
-    if ← Lean.isIrreducible name then
-      return #[]
     if let some thms := RULE_HARD_CODE[name]? then
       return ← thms.mapM fun thm => do
         let attribution := (ATTRIBUTION_HARD_CODE.getD thm #[thm]).map Name.toString
         pure (← toRule attribution (← getConstInfo thm).type).get!
+    if ← Lean.isIrreducible name then
+      return #[]
     if let some info := (← getEnv).getProjectionFnInfo? name then
       let ctorInfo ← getConstInfoCtor info.ctorName
       let _ ← withReader ({ · with noTypes := true }) do defineConst info.ctorName
