@@ -20,8 +20,21 @@ structure CanonicalResult where
   time: Float32
 deriving Inhabited
 
-/-- Generate terms of a given type, with given timeout, desired count, and learned heuristics setting. -/
-@[never_extract, extern "canonical"] opaque canonical : @& Decl → UInt64 → USize → Bool → IO CanonicalResult
+/-- Option to save safetensors training data for the AI heuristic, when search takes at least a given number of steps. -/
+structure Save where
+  file : String
+  metadata : String
+  steps : UInt32 := 100000
+
+/-- Additional parameters for `canonical`. -/
+structure Settings where
+  timeout : UInt64 := 5
+  count : USize := 1
+  ai : Bool := true
+  save : Option Save := none
+
+/-- Generate terms of a given type. -/
+@[never_extract, extern "canonical"] opaque canonical : @& Decl → @& Settings → IO CanonicalResult
 
 /-- Terminate all invocations of `canonical` that are currently running. -/
 @[never_extract, extern "cancel"] opaque cancel : IO Unit
@@ -64,9 +77,9 @@ def preprocess (goal : MVarId) (config : Config) (structs : Array Name) :
   return (goal', fun x => do let proof ← reconstruct x; goal.withContext (mkLambdaFVars fvars proof))
 
 /-- Run Canonical asynchronously, so that we can check for cancellation. -/
-def runCanonical (decl : Decl) (timeout : UInt64) (config : Config) : MetaM CanonicalResult := do
+def runCanonical (decl : Decl) (settings : Settings) : MetaM CanonicalResult := do
   checkInterrupted
-  let task ← IO.asTask (prio := .dedicated) (canonical decl timeout config.count.toUSize config.ai)
+  let task ← IO.asTask (prio := .dedicated) (canonical decl settings)
   while !(← IO.hasFinished task) do
     if ← interrupted then
       cancel

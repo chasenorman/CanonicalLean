@@ -3,7 +3,7 @@ module
 public import Canonical.Basic
 public import Lean.Meta.Basic
 public import Lean.ProjFns
-import Canonical.Util
+public import Canonical.Util
 
 open Lean
 open Meta Std
@@ -37,12 +37,17 @@ def validSimpLemma (xs : Array Lean.Expr) (lhs : Spine) : MetaM Bool := do
   let vars ← xs.mapM toNameString
   pure (vars.all (count lhs · == 1) && lhs.args.all (patternArg vars))
 
+/-- The η-long form of the variable `name` with the given `arity`. -/
+partial def etaLong (name : String) (arity : Arity) : Canonical.Expr :=
+  let params : Array String := arity.params.mapIdx fun i _ => s!"{name}.{i}"
+  { params := params.map ({ name := · }), spine := { head := name, args := params.zipWith etaLong arity.params } }
+
 /-- Rule corresponding to reduction of projections. -/
-def projRule (projection : String) (projInfo : ProjectionFunctionInfo) (constructor : String) (constructorVal : ConstructorVal) (arity : Nat) : Rule :=
+def projRule (projection : String) (projInfo : ProjectionFunctionInfo) (constructor : String) (constructorVal : ConstructorVal) (arity : Arity) : Rule :=
+  let field := etaLong "field" ⟨arity.params.extract (projInfo.numParams + 1)⟩
   let ctorArgs : Array Canonical.Expr := (Array.replicate (constructorVal.numParams + constructorVal.numFields) wildcard).set! (constructorVal.numParams + projInfo.i) { spine := { head := "field" } }
-  let fieldArgs : Array Canonical.Expr := Array.ofFn (fun (i : Fin (arity - projInfo.numParams - 1)) => { spine := { head := "arg" ++ toString i.val } })
-  let args : Array Canonical.Expr := ((Array.replicate projInfo.numParams wildcard).push { spine := { head := constructor, args := ctorArgs } }) ++ fieldArgs
-  ⟨{ head := projection, args := args }, { head := "field", args := fieldArgs }, #[], true, true⟩
+  let args := (Array.replicate projInfo.numParams wildcard).push { spine := { head := constructor, args := ctorArgs } } ++ field.params.map Decl.toExpr
+  ⟨{ head := projection, args }, field.spine, #[], true, true⟩
 
 /-- Rule corresponding to ι-reduction -/
 def recRule (recursor : Name) (recVal : RecursorVal) (constructor : Name) (constructorVal : ConstructorVal) (rhs : Canonical.Expr) : Rule :=

@@ -6,7 +6,7 @@ public import Lean.Meta.Tactic.Simp.SimpTheorems
 public import Canonical.Symbols
 public import Canonical.Int
 
-open Lean Meta Expr Name Elab Tactic Std DiscrTree Trie Key
+open Lean Meta Expr Name Elab Tactic Std DiscrTree
 
 namespace Canonical
 
@@ -214,15 +214,13 @@ def SIMP_HARD_CODE : HashMap Name (Array Name) := .ofList [
 
 /-- Retrieve the `Origin`s in `trie` consisting only of constants in `constSet`.  -/
 partial def getOrigins (constSet : NameSet) (trie : Trie SimpTheorem) : Array Origin :=
-  match trie with
-  | chain key child => getOrigins constSet (.node #[] #[(key, child)])
-  | node vs children =>
-    let filtered := children.filter fun child =>
-      match child.1 with
-      | .proj name _ _ | .const name _ => constSet.contains name
-      | .arrow => false
-      | _ => true
-    (vs.filterMap (fun x => if x.priority ≥ eval_prio default then some x.origin else none)) ++ filtered.flatMap (fun x => getOrigins constSet x.2)
+  let (vs, children) := trie.asNode
+  let filtered := children.filter fun (key, _) =>
+    match key with
+    | .proj name _ _ | .const name _ => constSet.contains name
+    | .arrow => false
+    | _ => true
+  (vs.filterMap (fun x => if x.priority ≥ eval_prio default then some x.origin else none)) ++ filtered.flatMap (fun x => getOrigins constSet x.2)
 
 /-- Obtain the `@[simp]` theorems that only use constants in `constSet` on the `lhs`. -/
 def getRelevantSimpTheorems (constSet : NameSet) : MetaM (Array Name) := do

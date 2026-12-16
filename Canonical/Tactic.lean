@@ -55,6 +55,6 @@ elab (name := canonicalSeq) "canonical " timeout_syntax:(num)? config:optConfig 
     return
 
   let timeout := if let some timeout := timeout_syntax then UInt64.ofNat timeout.getNat else 5
-  let result ← runCanonical decl timeout config
+  let result ← runCanonical decl { timeout, count := config.count.toUSize, ai := config.ai }
   let proofs ← postprocess result processedGoal config reconstruct
   present proofs goal premises_syntax timeout_syntax
