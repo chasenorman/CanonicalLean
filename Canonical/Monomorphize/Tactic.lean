@@ -8,14 +8,9 @@ namespace Monomorphize
 syntax (name := monomorphize) "monomorphize " Parser.Tactic.optConfig ("[" ident,* "]")? : tactic
 
 @[tactic monomorphize] public meta def evalMonomorphize : Tactic
-| `(tactic| monomorphize $config [$ids:ident,*]) => do
+| `(tactic| monomorphize $config $[[$ids?:ident,*]]?) => do
   let config ← monoConfig config
-  liftMetaTactic1 fun goal =>
-    goal.withContext do
-      (monomorphizeTactic goal ids.getElems config).run' { globalFVars := .ofArray (← getLCtx).getFVarIds }
-| `(tactic| monomorphize $config) => do
-  let config ← monoConfig config
-  liftMetaTactic1 fun goal =>
-    goal.withContext do
-      (monomorphizeTactic goal #[] config).run' { globalFVars := .ofArray (← getLCtx).getFVarIds }
+  let ids := (ids?.map (·.getElems)).getD #[]
+  liftMetaTactic1 fun goal => do
+    (monomorphizeTactic goal ids config).run' { globalFVars := .ofArray (← getLCtx).getFVarIds }
 | _ => throwUnsupportedSyntax
