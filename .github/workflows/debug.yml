@@ -1,0 +1,49 @@
+name: Debug panic
+
+# Throwaway: runs on any pushed branch but master. Delete with the branch.
+on:
+  push:
+    branches-ignore: [master]
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Canonical
+        run: |
+          mkdir -p .lake/build/lib
+          curl -L -o .lake/build/lib/libcanonical_lean.so \
+            https://github.com/chasenorman/Canonical/releases/download/v4.37.0/libcanonical_lean.so
+
+      - uses: leanprover/lean-action@v1
+        with:
+          test: false
+          use-github-cache: false
+
+      - name: Install gdb
+        run: sudo apt-get update && sudo apt-get install -y gdb
+
+      # Writes .lake/build/ir/Test.setup.json even when `lean` aborts.
+      - name: Build Test
+        run: lake build Test || true
+
+      # Which library each `_Unwind_*` reference resolves to, per loaded object.
+      - name: Unwinder bindings
+        run: |
+          LD_DEBUG=bindings LD_BIND_NOW=1 lake env "$(lean --print-prefix)/bin/lean" \
+            Test.lean --setup .lake/build/ir/Test.setup.json 2>&1 \
+            | grep -E "_Unwind_(RaiseException|GetIPInfo)" | sed -E 's/^ *[0-9]+:\s*//' | sort -u
+
+      # Every thread's stack at the abort, retrying until it happens.
+      - name: Backtrace
+        run: |
+          for i in $(seq 1 40); do
+            lake env gdb -q -batch -ex 'set debuginfod enabled off' -ex run -ex 'thread apply all bt' \
+              --args "$(lean --print-prefix)/bin/lean" Test.lean --setup .lake/build/ir/Test.setup.json \
+              > bt.txt 2>&1 || true
+            if grep -q SIGABRT bt.txt; then echo "aborted on run $i"; cat bt.txt; exit 0; fi
+          done
+          echo "no abort in 40 runs; last run:"; cat bt.txt
