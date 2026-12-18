@@ -137,19 +137,19 @@ def defineInstance (inhabited : Bool := true) : ToCanonicalM Canonical.Expr := d
 
 def monomorphizePremise (name : Name) : ToCanonicalM (Bool × Array (Lean.Expr × Lean.Expr × Name)) := do
   let info ← getConstInfo name
-  if (← read).config.monomorphize then
-    if (← getAllBinderInfos info.type).contains .instImplicit then
-      let mut result := #[]
-      for ⟨expr, idx⟩ in (← monomorphizeConst name).zipIdx do
-        let type ← inferType expr
-        if !(← getFunInfo expr).paramInfo.any (·.isInstImplicit) then
-          let monoName := Name.mkSimple ((name.num idx).toStringWithSep "_" true)
-          let mvar := (← mkFreshExprMVar type .syntheticOpaque monoName).mvarId!
-          mvar.assign expr
-          let (mvarName, mvarType) ← toHead (.mvar mvar)
-          result := result.push (expr, mvarType, mvarName)
-      return (true, result)
-  return (false, #[(← mkConstWithFreshMVarLevels name, info.type, name)])
+  unless (← read).config.monomorphize && (← getAllBinderInfos info.type).contains .instImplicit do
+    return (false, #[(← mkConstWithFreshMVarLevels name, info.type, name)])
+  -- Reject open instance binders before the search counts the copy.
+  let copies ← monomorphizeConst name (accept := fun expr => do
+    return !(← getFunInfo expr).paramInfo.any (·.isInstImplicit))
+  let result ← copies.toArray.mapIdxM fun idx expr => do
+    let type ← inferType expr
+    let monoName := mkMonoName name idx
+    -- `fromHead` looks up the proof by this name during reconstruction.
+    let mvar ← mkFreshExprMVar type .syntheticOpaque monoName
+    mvar.mvarId!.assign expr
+    return (expr, type, monoName)
+  return (true, result)
 
 /-- If the premise `expr` is destructed, returns its `pack` and the metavariables standing for its
     components, along with the components. -/
@@ -167,7 +167,7 @@ def destructPremise (const : Name) (expr type : Lean.Expr) (name : Name) (simp :
         let expr := destruct.bindingBody!.instantiate1 expr
         -- m.mvarId!.assign expr
         modifyThe MonoState fun s => { s with
-          mono := s.mono.insert (.sort .zero) (⟨m.mvarId!, ⟨expr, []⟩⟩ :: ((s.mono.get? (.sort .zero)).getD []))
+          mono := s.mono.insert (.sort .zero) (⟨m.mvarId!, expr⟩ :: s.mono.getD (.sort .zero) [])
         }
         let (mvarName, mvarType) ← toHead m
         result := result.push (expr, mvarType, mvarName)
