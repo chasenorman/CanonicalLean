@@ -1,7 +1,7 @@
 import Lake
 open Lake DSL
 
-require "chasenorman" / "PremiseSelection"
+require "chasenorman" / "PremiseSelection" @ git "v4.37.0"
 
 /-- Mirrors the releases of Lean -/
 def buildArchive :=
