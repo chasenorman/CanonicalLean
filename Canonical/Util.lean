@@ -32,7 +32,10 @@ def RULE_HARD_CODE : HashMap Name (Array Name) := .ofList [
 ]
 
 def ATTRIBUTION_HARD_CODE : HashMap Name (Array Name) := .ofList [
-  (``Int.succ_pred, #[``Int.sub_add_cancel]), (``Int.pred_succ, #[``Int.add_sub_cancel]),
+  (``Int.succ_pred, #[``Int.cancel]), (``Int.pred_succ, #[``Int.cancel, ``Int.lit]),
+  (``Int.add_succ, #[``Int.add_succ, ``Int.lit]), (``Int.succ_add, #[``Int.succ_add, ``Int.lit]),
+  (``Int.mul_succ, #[``Int.mul_succ, ``Int.lit]), (``Int.succ_mul, #[``Int.succ_mul, ``Int.lit]),
+  (``Int.neg_succ, #[``Int.neg_succ, ``Int.lit]),
   (``Int.lt_def, #[``Int.lt_iff_add_one_le]), (``Nat.lt_def, #[``Nat.lt_iff_add_one_le])
 ]
 
@@ -202,11 +205,11 @@ def SIMP_HARD_CODE : HashMap Name (Array Name) := .ofList [
   (``Nat.one_pow, #[``Nat.pow_succ, ``Nat.pow_add, ``Nat.mul_pow]),
   (``Nat.pow_one, #[]),
   (``Int.ofNat_eq_natCast, #[]),
-  (``Int.add_zero, #[``Int.add_zero, ``Int.add_succ, ``Int.add_pred, ``Int.succ_add, ``Int.pred_add]),
+  (``Int.add_zero, #[``Int.add_zero, ``Int.add_succ, ``Int.add_pred, ``Int.succ_add, ``Int.pred_add, ``Int.add_assoc]),
   (``Int.neg_zero, #[``Int.neg_zero, ``Int.neg_succ, ``Int.neg_pred]),
   (``Int.sub_zero, #[``Int.sub_eq_add_neg]),
   (``Int.mul_one, #[``Int.mul_succ, ``Int.mul_pred]),
-  (``Int.one_mul, #[``Int.succ_mul, ``Int.pred_mul]),
+  (``Int.one_mul, #[``Int.succ_mul, ``Int.pred_mul, ``Int.mul_assoc, ``Int.mul_add, ``Int.add_mul]),
   (``Int.pow_zero, #[``Int.pow_zero, ``Int.pow_succ]),
   (``dite_true, #[]),
   (``dite_false, #[])

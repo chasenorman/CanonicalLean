@@ -18,8 +18,9 @@ public section
 def registerSimpPremise (const : Name) (type : Lean.Expr) (simpOnly : Bool) : ToCanonicalM Bool := do
   if (← read).config.simp || (← isRflTheorem const) then
     let (state, monoState) := (← get, ← getThe MonoState)
-    if let some rule ← toRule #[const.toString] type false then
-      if (!simpOnly || state.definitions.contains rule.lhs.head) && (← addConstraints #[rule]) then
+    if let some rule ← toRule ((ATTRIBUTION_HARD_CODE.getD const #[const]).map Name.toString) type false then
+      let relevant := if simpOnly then state.definitions.contains rule.lhs.head else rule.speculative
+      if relevant && (← addConstraints #[rule]) then
         addEquations rule.lhs.head #[rule]
         return true
     set state; set monoState

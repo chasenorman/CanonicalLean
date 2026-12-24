@@ -9,11 +9,12 @@ namespace Int
 /-! `Int` is encoded with `zero`, `succ`, and `pred` in place of its constructors and recursor. -/
 
 abbrev zero : Int := 0
-abbrev succ (z : Int) : Int := z + 1
-abbrev pred (z : Int) : Int := z - 1
+@[expose] def succ (z : Int) : Int := z + 1
+@[expose] def pred (z : Int) : Int := z - 1
 
 theorem succ_pred (z : Int) : succ (pred z) = z := Int.sub_add_cancel z 1
 theorem pred_succ (z : Int) : pred (succ z) = z := Int.add_sub_cancel z 1
+theorem cancel (z : Int) : succ (pred z) = z ∧ pred (succ z) = z := ⟨succ_pred z, pred_succ z⟩
 
 @[expose] def ind {motive : Int → Sort _} (h0 : motive zero) (hs : ∀ z, motive z → motive (succ z))
   (hp : ∀ z, motive z → motive (pred z)) : ∀ z, motive z
@@ -31,6 +32,8 @@ theorem ofNat_zero : Int.ofNat .zero = zero := rfl
 theorem ofNat_succ (n : Nat) : Int.ofNat n.succ = succ (Int.ofNat n) := rfl
 theorem negSucc_zero : Int.negSucc .zero = pred zero := rfl
 theorem negSucc_succ (n : Nat) : Int.negSucc n.succ = pred (Int.negSucc n) := rfl
+
+theorem lit (n : Nat) : (OfNat.ofNat (n + 1) : Int) = succ (OfNat.ofNat n) := rfl
 
 theorem add_succ (a b : Int) : a + succ b = succ (a + b) := (Int.add_assoc a b 1).symm
 theorem add_pred (a b : Int) : a + pred b = pred (a + b) := (Int.add_sub_assoc a b 1).symm
